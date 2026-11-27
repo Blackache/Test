@@ -19,19 +19,18 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      # Распаковываем архив, который лежит в папке workflows
       - name: Extract project.zip
         run: unzip -o .github/workflows/project.zip
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
 
-      # Заходим в распакованную папку project и собираем
       - name: Build Debug APK
         working-directory: ./project
         run: gradle assembleDebug --no-daemon
 
-      # Забираем APK из папки project
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
