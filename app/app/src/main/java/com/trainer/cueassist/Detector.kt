@@ -123,7 +123,6 @@ object Detector {
                 val r = (p shr 16) and 255
                 val g = (p shr 8) and 255
                 val b = p and 255
-                // Синее/бирюзовое сукно стола
                 if (b >= 65 && b > r + 20 && g * 100 >= 48 * b) {
                     cloth[o + x] = true
                     c++
@@ -162,7 +161,6 @@ object Detector {
         val th = y1 - y0
         if (x0 < 0 || x1 <= x0 || tw < w * 0.35f || th < h * 0.25f) return Scene(false, w, h)
 
-        // Область поиска шаров с небольшим отступом от сукна
         val reg0 = max(2f, 0.010f * tw)
         val ix0 = max(0, (x0 + reg0).toInt())
         val iy0 = max(0, (y0 + reg0).toInt())
@@ -186,7 +184,6 @@ object Detector {
         }
         chamfer(d, fg, rw, rh)
 
-        // Оценка радиуса шара по локальным максимумам карты расстояний
         val vals = ArrayList<Float>()
         for (y in 1 until rh - 1) {
             val row = y * rw
@@ -203,11 +200,9 @@ object Detector {
         var r = r0
         if (vals.size >= 3) {
             vals.sort()
-            // Берём 60-й перцентиль, чтобы не занижать радиус из-за дискретизации
             r = vals[(vals.size * 0.6f).toInt().coerceIn(0, vals.lastIndex)]
         }
 
-        // Мягкий порог выделения шаров, чтобы полосатые и бликующие шары не терялись
         val thr = max(3, (0.28f * r * 3f).toInt())
         val d2 = IntArray(rw * rh)
         for (i in 0 until rw * rh) d2[i] = if (fg[i] && d[i] >= thr) 0 else BIG
@@ -273,7 +268,6 @@ object Detector {
             }
         }
 
-        // Отсеиваем только лунки (угловые и средние)
         val xm = (x0 + x1) / 2f
         val good = ArrayList<FloatArray>()
         for (c in centers) {
@@ -289,7 +283,6 @@ object Detector {
             if (!bad) good.add(c)
         }
 
-        // Поиск битка по светлоте/нейтральности в центре шара
         var cue: FloatArray? = null
         var bestScore = 0.35f
         val ri = max(2, (0.65f * r).toInt())
@@ -323,7 +316,6 @@ object Detector {
             if (c !== cue) balls.add(c)
         }
 
-        // Границы отражения центра битка (cux/cuy в промилле от ширины стола)
         val cuxF = tw * cux / 1000f
         val cuyF = tw * cuy / 1000f
         val limL = x0 + cuxF + r
@@ -331,7 +323,6 @@ object Detector {
         val limR = x1 - cuxF - r
         val limB = y1 - cuyF - r
 
-        // Определение направления прицельной линии от центра битка
         var dirv: FloatArray? = null
         var orgv: FloatArray? = null
         var skip = 0f
@@ -362,7 +353,6 @@ object Detector {
                 val ox = cue[0]
                 val oy = cue[1]
 
-                // Уточняем угол через взвешенную линейную регрессию с якорем в центре битка (ox, oy)
                 val maxT = hypot(w.toFloat(), h.toFloat())
                 val startT = 1.2f * r
                 repeat(2) {
@@ -378,12 +368,10 @@ object Detector {
                             if (isAimWhite(px, w, h, pxX, pxY)) {
                                 hitAny = true
                                 cntPts++
-                                // Проекция вектора от центра битка на текущее направление
                                 val vx = pxX - ox
                                 val vy = pxY - oy
                                 val proj = vx * ux + vy * uy
                                 if (proj > 0.5f) {
-                                    // Угол точки относительно центра битка
                                     val angPt = atan2(vy.toDouble(), vx.toDouble())
                                     val angCur = atan2(uy.toDouble(), ux.toDouble())
                                     var diff = angPt - angCur
@@ -473,7 +461,6 @@ object Detector {
             val hit = hb != null && tb < tw
             val len = if (hit) tb else tw
 
-            // Продлеваем линию от битка/края штатной линии до шара или борта
             val sk = if (first) min(s.skip, max(0f, len * 0.35f)) else 0f
             if (len > sk + 1f) {
                 out.add(Seg(px + dx * sk, py + dy * sk, px + dx * len, py + dy * len, 0))
@@ -482,15 +469,12 @@ object Detector {
 
             if (hit && hb != null) {
                 val ix = px + dx * tb; val iy = py + dy * tb
-                // Контур прицельного шара в точке соударения
                 out.add(Seg(ix, iy, 0f, 0f, 3))
 
-                // Линия прицельного шара (с отскоками от борта)
                 val nx = (hb[0] - ix) / dd
                 val ny = (hb[1] - iy) / dd
                 ray(s, hb[0], hb[1], nx, ny, 1, 2, tableDiag * 1.4f, out)
 
-                // Линия отскока битка после удара (с отскоком от борта)
                 val dot = dx * nx + dy * ny
                 var vx = dx - dot * nx
                 var vy = dy - dot * ny
@@ -510,7 +494,6 @@ object Detector {
     }
 }
 
-/** Плавное сглаживание без резких срывов и дрожания */
 class Smoother {
     private class Tr(var x: Float, var y: Float, var miss: Int)
 
@@ -542,7 +525,6 @@ class Smoother {
             r = p.r + (r - p.r) * 0.2f
         }
 
-        // Плавное ведение битка
         val c = s.cue
         if (c != null) {
             val cp = cueP
@@ -559,7 +541,6 @@ class Smoother {
             if (cueMiss > 6) cueP = null
         }
 
-        // Трекинг шаров
         for (tr in tracks) tr.miss++
         for (b in s.balls) {
             var best: Tr? = null
@@ -586,7 +567,6 @@ class Smoother {
             balls.add(floatArrayOf(tr.x, tr.y))
         }
 
-        // Сглаживание направления и точки начала без резких срывов
         val d = s.dir; val o = s.org
         if (d != null && o != null) {
             val pd = dirP; val po = orgP
