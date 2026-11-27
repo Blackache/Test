@@ -23,9 +23,23 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          pwd
+          ls -la
+          TARGET_DIR="."
+          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
+            FOUND=$(find . -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)
+            if [ -n "$FOUND" ]; then
+              TARGET_DIR=$(dirname "$FOUND")
+            else
+              echo "Не найден settings.gradle / settings.gradle.kts в репозитории"
+              exit 1
+            fi
+          fi
+
+          cd "$TARGET_DIR"
           gradle assembleDebug --stacktrace
-          mkdir -p artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk artifacts/app-debug.apk
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/artifacts/app-debug.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
