@@ -14,21 +14,26 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      # Исправление: используем версию v4.0.4, где ошибка с пакетом 'tools' уже решена
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4
         with:
-          # Явно указываем необходимые пакеты, чтобы избежать установки устаревшего 'tools'
           packages: 'platform-tools'
+
+      # Распаковываем архив, который лежит в папке workflows
+      - name: Extract project.zip
+        run: unzip -o .github/workflows/project.zip
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Заходим в распакованную папку project и собираем
       - name: Build Debug APK
+        working-directory: ./project
         run: gradle assembleDebug --no-daemon
 
+      # Забираем APK из папки project
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: project/app/build/outputs/apk/debug/app-debug.apk
