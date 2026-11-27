@@ -14,9 +14,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      # Обязательный шаг: установка Android SDK на сервер GitHub
+      # Исправление: используем версию v4.0.4, где ошибка с пакетом 'tools' уже решена
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          # Явно указываем необходимые пакеты, чтобы избежать установки устаревшего 'tools'
+          packages: 'platform-tools'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
